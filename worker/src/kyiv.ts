@@ -32,3 +32,8 @@ export function kyivDayBounds(now: number): { start: number; end: number } {
   const { year, month, day } = wall(now)
   return { start: midnight(year, month, day), end: midnight(year, month, day + 1) }
 }
+
+export const kyivTime = (t: number): string => {
+  const { hour, minute } = wall(t)
+  return [hour, minute].map(n => String(n).padStart(2, '0')).join(':')
+}

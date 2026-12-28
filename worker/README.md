@@ -1,6 +1,6 @@
 # Worker
 
-Cloudflare Worker with a D1 database. It takes heartbeats from the Pis (`/hb`) and serves `/status` and `/events`. Run every command below from this folder.
+Cloudflare Worker with a D1 database. It takes heartbeats from the Pis (`/hb`), serves `/status` and `/events`, and sends Telegram alerts for Rayduzhna 71. Run every command below from this folder.
 
 ## Develop
 
@@ -45,6 +45,7 @@ Do these once, in order.
 
 6. Delete the file: `rm prod.env`.
 7. Add a budget alert (see Budget alert).
+8. Connect Telegram (see Telegram alerts). The first deploy in step 4 needs `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` too: add any placeholder values to `prod.env`, and this step replaces them.
 
 ## Tokens
 
@@ -66,6 +67,24 @@ Never commit tokens or paste them in chat. To rotate one, open an SSH session to
 ```sh
 npx wrangler secret put TOKEN_CENTRALNA
 ```
+
+## Telegram alerts
+
+A cron trigger runs `src/notify.ts` every minute. It sends one message when Rayduzhna 71 goes silent for more than 2 minutes and one when it is back, with what happened and for how long. The `offline_notice` table remembers what was announced, so a failed send is retried a minute later. Planned reboots under 10 minutes send nothing.
+
+To connect a bot, or to change the bot or the chat:
+
+1. In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot`, and pick a name and a username that ends in `bot`. BotFather replies with a token.
+2. Run `bash scripts/telegram.sh`. It asks for the token, finds your chat, sends a test message and stores both secrets.
+3. Run `npm run deploy` if this version is not live yet. A new cron trigger can take up to 15 minutes to start.
+
+To test the whole path while Rayduzhna 71 is on, announce the end of its last outage again. The message comes within a minute:
+
+```sh
+npx wrangler d1 execute uptime --remote --command "INSERT INTO offline_notice SELECT device, last_seen FROM span WHERE device = 'rayduzhna' ORDER BY id DESC LIMIT 1 OFFSET 1"
+```
+
+If messages stop, look at the Worker's cron events in the Cloudflare dashboard: a failed run logs Telegram's answer.
 
 ## Data fixes
 

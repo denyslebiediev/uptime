@@ -6,11 +6,13 @@
   "observability": { "enabled": true },
   "workers_dev": false,
   "routes": [{ "pattern": "uptime-api.denyslebiediev.com", "custom_domain": true }],
+  // every minute: Telegram alerts (src/notify.ts)
+  "triggers": { "crons": ["* * * * *"] },
   // read replication is opt-in, so it stays off
   "d1_databases": [{ "binding": "DB", "database_name": "uptime", "database_id": "5ea6cd44-df1c-44cc-9f5c-ddd4574ae029", "migrations_dir": "migrations" }],
   "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
   // typed by `wrangler types`; a first deploy without them is refused
-  "secrets": { "required": ["TOKEN_CENTRALNA", "TOKEN_RAYDUZHNA"] },
+  "secrets": { "required": ["TOKEN_CENTRALNA", "TOKEN_RAYDUZHNA", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"] },
   "vars": { "DEVICES": [
     { "id": "centralna", "name": { "uk": "Центральна 50", "en": "Centralna 50" }, "short": { "uk": "Центральна", "en": "Centralna" } },
     { "id": "rayduzhna", "name": { "uk": "Райдужна 71", "en": "Rayduzhna 71" }, "short": { "uk": "Райдужна", "en": "Rayduzhna" } }

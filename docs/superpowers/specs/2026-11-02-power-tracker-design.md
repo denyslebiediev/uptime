@@ -22,10 +22,11 @@ Success = the owner glances at the iPhone widget and trusts it, and the website'
 - Accurate history: outage start within ~30 s, power-back time within a few seconds, totals per day/week/month in Kyiv time.
 - Tell apart: power cut · no connection while powered · planned reboot · device deliberately switched off.
 - Premium, responsive website (PC, iPad, iPhone), Light/Dark/Auto with a switch, Ukrainian/English with a switch.
+- Telegram message when Rayduzhna 71 goes offline and when it is back (added 2026-12-28).
 - Stay inside the Workers Paid plan's included quotas (expected usage ≈ 2 % of requests, < 1 % of D1).
 
 **Non-goals** (owner said "I just want to be informed")
-- Push notifications, Telegram bots, e-mail alerts.
+- E-mail alerts, and alerts for Centralna 50.
 - Internet-quality monitoring, more than a handful of devices, user accounts, an admin UI.
 - Overlaying official outage schedules (DTEK queues).
 
@@ -52,7 +53,7 @@ Success = the owner glances at the iPhone widget and trusts it, and the website'
 
 ```
  Pi "centralna" ─┐  POST /hb every 30 s (bearer token)
- Pi "rayduzhna" ─┴──────────────►  Cloudflare Worker  ◄──► D1 (one table: span)
+ Pi "rayduzhna" ─┴──────────────►  Cloudflare Worker  ◄──► D1 (span, offline_notice)
                                    uptime-api.denyslebiediev.com
  Website (GitHub Pages) ── GET /events, GET /status ──┘ ▲
  iOS widget (Scriptable) ─ GET /status ─────────────────┘
@@ -68,7 +69,7 @@ Monorepo `uptime` at `~/git/personal/uptime` (GitHub: `denyslebiediev/uptime`, p
 | `widget/` | one Scriptable script + install notes |
 | `docs/` | this design, the plan, mockups |
 
-No cron, no KV, no Durable Objects: status is computed on read.
+No KV, no Durable Objects: status is computed on read. One cron trigger runs every minute, only for Telegram alerts (`worker/src/notify.ts`); `offline_notice` holds what was announced.
 
 ## 5. How outages are detected (the core)
 
@@ -288,7 +289,8 @@ One Scriptable script (`uptime.js`), families **small**, **medium**, **accessory
 
 **Made by the owner**
 - Pis push to a Cloudflare Worker; public GitHub Pages site; iOS Scriptable widget.
-- Power cuts are the thing being tracked; "informed" only — no notifications.
+- Power cuts are the thing being tracked; "informed" only.
+- 2026-12-28: Telegram alerts for Rayduzhna 71, replacing the earlier "no notifications".
 - Visual direction: Midnight + Daylight as dark/light of one design, Midnight typography, Auto/Light/Dark switch; responsive on PC/iPad/iPhone.
 - Every website section in §8 ("keep everything").
 - Widget: small, medium, lock-screen rectangular.
@@ -300,7 +302,8 @@ One Scriptable script (`uptime.js`), families **small**, **medium**, **accessory
 
 **Builder's calls already made (owner can override)**
 - 30 s heartbeat, 120 s gap threshold, 10 min reboot window, 24 h "stale".
-- D1 (single table) over Durable Objects/KV; no cron.
+- D1 over Durable Objects/KV.
+- Alerts: sent from a one-minute cron, in Ukrainian, silent for reboots under 10 minutes; the return message names the cause.
 - API on `uptime-api.denyslebiediev.com`; repo and site path `uptime`.
 - No-build static site; TypeScript Worker; bash + curl client.
 - Hardware watchdog on both Pis; Ethernet preferred.

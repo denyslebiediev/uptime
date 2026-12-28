@@ -2,6 +2,7 @@ import { authDevice } from './auth'
 import { devices } from './config'
 import { recordHeartbeat } from './heartbeat'
 import { EVENTS_DEFAULT_DAYS, EVENTS_MAX_DAYS, MAX_BODY } from './model'
+import { notify } from './notify'
 import { eventsBody, statusBody } from './read'
 import { validate } from './validate'
 
@@ -60,5 +61,9 @@ export default {
       console.error(e)
       return Response.json({ error: 'internal' }, { status: 500, headers: hb ? {} : CORS })
     }
+  },
+  // a throw marks the run as failed in the Cloudflare dashboard
+  async scheduled(_controller, env, _ctx) {
+    await notify(env, Math.floor(Date.now() / 1000))
   },
 } satisfies ExportedHandler<Env>
