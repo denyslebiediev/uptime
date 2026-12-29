@@ -65,4 +65,12 @@ console.log('DELETE FROM span;')
 for (const r of rows) {
   console.log(`INSERT INTO span (device, boot_id, boot_at, first_seen, last_seen, alive_until, shutdown) VALUES ('${r.device}', '${r.boot_id}', ${r.boot_at}, ${r.first_seen}, ${r.last_seen}, ${r.alive_until ?? 'NULL'}, '${r.shutdown}');`)
 }
+// a room that warms towards 20.4 while there is power and cools without it; no readings then, as with the real sensor
+console.log('DELETE FROM temperature;')
+let c = 19
+for (let at = day0; at <= now; at += 1800) {
+  const on = rows.some(r => r.device === 'rayduzhna' && r.first_seen <= at && at <= r.last_seen)
+  c += on ? (20.4 - c) / 14 : (9 - c) / 90
+  if (on) console.log(`INSERT INTO temperature (device, slot, at, c) VALUES ('rayduzhna', ${at}, ${at}, ${Math.round(c * 100)});`)
+}
 console.log(`-- ${rows.length} spans`)

@@ -1,4 +1,4 @@
-import { UP_MAX, type Heartbeat } from './model'
+import { T_MAX, T_MIN, UP_MAX, type Heartbeat } from './model'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const EV = ['reboot', 'poweroff'] as const
@@ -12,9 +12,11 @@ export function validate(raw: string): Heartbeat | null {
   let body: unknown
   try { body = JSON.parse(raw) } catch { return null }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null
-  const { boot, up, ev, pb, pu, pc } = body as Record<string, unknown>
+  const { boot, up, ev, pb, pu, pc, t } = body as Record<string, unknown>
   if (!isUuid(boot) || !isUp(up)) return null
   const hb: Heartbeat = { boot, up }
+  // a bad reading is dropped, never a reason to refuse the heartbeat: that would look like a power cut
+  if (typeof t === 'number' && Number.isInteger(t) && T_MIN <= t && t <= T_MAX) hb.t = t
   if (ev !== undefined) {
     if (!isIn(EV, ev)) return null
     hb.ev = ev

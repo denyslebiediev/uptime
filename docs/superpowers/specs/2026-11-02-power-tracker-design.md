@@ -83,6 +83,7 @@ Every 30 s, a JSON body (≤ 512 bytes) with a fresh reading taken right before 
 | `up` | first number of `/proc/uptime` (seconds since kernel start; immune to clock jumps) |
 | `ev` | optional: `"reboot"` or `"poweroff"`, sent only by the shutdown hook |
 | `pb`, `pu`, `pc` | optional "previous boot report" from the local state file (§6.3): previous `boot_id`, last uptime known alive, clean-shutdown marker (`none`/`reboot`/`poweroff`) |
+| `t` | optional: probe of a USB thermometer in hundredths of a °C, only from a Pi that has one (§6.6) |
 
 The device identity comes **only** from the bearer token; any device field in the body is ignored. Any timestamp in the body is ignored.
 
@@ -104,6 +105,8 @@ CREATE TABLE span (
 -- index must not be touched by the per-heartbeat UPDATE (each updated index = +1 row written)
 CREATE INDEX span_device_id ON span(device, id);
 ```
+
+**Temperature** has its own table, `temperature(device, slot, at, c)`: one row per device and half hour, holding the last reading in it (`at` = receive time, `c` = hundredths of a °C), kept forever. It is written beside the heartbeat, and only for an accepted one: a bad reading is dropped and a failed write is only logged, because losing a heartbeat over a thermometer would look like a power cut.
 
 Raw heartbeats and derived events are **not** stored. Intervals are derived on read by one pure function, so rule changes need no data migration and late information (§5.4) corrects history automatically. Devices and their display names live in Worker config, not in D1.
 
@@ -179,6 +182,9 @@ This requires a writable root filesystem, so the read-only overlay is **not** us
 - **Guide B — the Pi already running cloudflared:** confirm the OS (`cat /etc/os-release`, systemd present), install alongside; nothing touches cloudflared or its config.
 - Token: generated on the laptop (`openssl rand -hex 32`), stored via `wrangler secret put`, pasted once into `install.sh`.
 
+### 6.6 Thermometer (optional)
+PCsensor TEMPer2 (USB `3553:a001`, firmware `TEMPer2_V4.1`), plugged into the Rayduzhna 71 Pi. Before every heartbeat the script finds it by USB id among `/dev/hidraw*` (the second HID interface), writes `01 80 33 01 00 00 00 00` and reads 16 bytes; bytes 10–11 are the probe, signed, in hundredths of a °C, and `4e 20` means no probe. The sensor inside the stick is ignored: it sits next to the Pi and reads warm. No sensor, a bad answer or no answer within 1 s just means a heartbeat without `t`. There are no readings during a power cut (the Pi is off) or an internet outage (they are not queued).
+
 ## 7. Worker (`worker/`)
 
 - TypeScript, Wrangler 4, `wrangler.jsonc`, `compatibility_date` = the day the project is created, observability on.
@@ -191,13 +197,14 @@ This requires a writable root filesystem, so the read-only overlay is **not** us
 | Method & path | Who | Response |
 |---|---|---|
 | `POST /hb` | Pis | `204`; `400` bad body, `401` bad token, `409` stale, `413` too large. No CORS. |
-| `GET /status` | widget, site live cards | ≈ 1–2 KB: `{now, day:{start,end}, devices:[{id, name:{uk,en}, short:{uk,en}, state, since, seen, flags, today:[[start,end,kind],…]}]}` where `day` is today's Kyiv midnight-to-midnight in unix s. `Cache-Control: public, max-age=15`. |
+| `GET /status` | widget, site live cards | ≈ 1–2 KB: `{now, day:{start,end}, devices:[{id, name:{uk,en}, short:{uk,en}, state, since, seen, flags, temp:{c,at}\|null, today:[[start,end,kind],…]}]}` where `day` is today's Kyiv midnight-to-midnight in unix s. `Cache-Control: public, max-age=15`. |
 | `GET /events?from=&to=` | site | `{now, from, to, devices:[{id, name, short, state, since, seen, flags, first_seen}], iv:[[device, kind, start, end|null, flags],…]}` (live fields as in `/status`, without `today`). Default range: last 35 days; max 400 days. Intervals overlapping the range are returned unclipped. `Cache-Control: public, max-age=60`. |
+| `GET /temperature` | site | `{now, devices:[{id, points:[[at, °C],…]}]}`: the last 31 days, at most one point per half hour, one decimal; `points` is empty without a sensor. `Cache-Control: public, max-age=60`. |
 | `OPTIONS *` | browsers | `204` with CORS headers, `Max-Age 86400`. |
 
 - Every GET response, **including errors**, carries `Access-Control-Allow-Origin: *`. No credentials on GETs.
 - **Auth:** authenticate before any D1 access; compare SHA-256 digests with `crypto.subtle.timingSafeEqual`; check every device token without early exit.
-- **Validation:** body capped at 512 bytes (header and actual length); `boot`/`pb` must match the UUID regex; `up`/`pu` finite, `0 ≤ x ≤ 3.2e8`; `ev`/`pc` from the allowed set.
+- **Validation:** body capped at 512 bytes (header and actual length); `boot`/`pb` must match the UUID regex; `up`/`pu` finite, `0 ≤ x ≤ 3.2e8`; `ev`/`pc` from the allowed set. `t` must be an integer from −4000 to 8500; anything else is ignored, not a `400`.
 - **Rate limiting:** Workers Rate Limiting binding on public GETs, keyed by IP (e.g. 120 requests/min).
 - **Interval derivation** is one pure function `derive(spans, now)` shared by `/status` and `/events`.
 - **Deploy** from the laptop: `npm run deploy` = `wrangler d1 migrations apply uptime --remote && wrangler deploy` (Wrangler 4 targets the *local* DB unless `--remote` is given).
@@ -231,13 +238,14 @@ This requires a writable root filesystem, so the read-only overlay is **not** us
 **Sections, top to bottom** (all approved):
 1. Header: brand, "Live · updated N s ago", language switch, theme switch.
 2. Headline sentence, e.g. "Power is on at Centralna 50. Rayduzhna 71: no signal for 2h 14m — probably a power cut." (variants for both on / both silent / rebooting / device off / stale).
-3. Two status cards: state with icon + word, live duration, "since HH:MM", today's 24 h bar with a "now" marker, "today without power" and "this week".
+3. Two status cards: state with icon + word, live duration, "since HH:MM", today's 24 h bar with a "now" marker, "today without power" and "this week". The apartment with a thermometer also shows its temperature: "inside, now", or the time of the last reading once that is over 5 min old.
 4. Summary — Day / Week (ISO, Mon–Sun) / Month with ‹ › navigation back to the first day of monitoring: hours without power, number of cuts, longest cut, % of time with power, time both apartments were without power at once.
 5. Last 14 days: one row per day, two bars (one per apartment) showing power off, no connection, reboot/device off, and today's future part; per-day totals.
-6. Hours without power per day, last 30 days: one bar chart per apartment, dashed average line, today striped as "so far".
-7. Usual pattern: hour-of-day heatmap over 30 days per apartment, with "most often off HH:MM–HH:MM" (best 4-hour window).
-8. Events: newest first; filter All / per apartment; 8 rows then "show all"; ongoing cut marked live; CSV export.
-9. Footer: "Times in Kyiv time · power-off times are accurate to about 30 s".
+6. Temperature (only once there are readings): a line over 24 hours, 7 days or 30 days, power cuts shaded, gaps dotted.
+7. Hours without power per day, last 30 days: one bar chart per apartment, dashed average line, today striped as "so far".
+8. Usual pattern: hour-of-day heatmap over 30 days per apartment, with "most often off HH:MM–HH:MM" (best 4-hour window).
+9. Events: newest first; filter All / per apartment; 8 rows then "show all"; ongoing cut marked live; CSV export.
+10. Footer: "Times in Kyiv time · power-off times are accurate to about 30 s".
 
 Every chart mark has a hover/tap tooltip with exact times. Status is never shown by color alone. `prefers-reduced-motion` respected.
 
@@ -249,7 +257,7 @@ Every chart mark has a hover/tap tooltip with exact times. Status is never shown
 - Both-off = `|off(A) ∩ off(B) ∩ period|`.
 - Heatmap cell for local hour h = off seconds in hour h ÷ seconds of hour h that actually elapsed in the window (DST-safe).
 
-**Data flow:** on load fetch `/events` (last 35 days) — older ranges fetched on demand when navigating back. Poll `/status` every 30 s while the tab is visible, `/events` every 5 min. On failure show "Can't reach the server — data as of HH:MM" and keep the last data. Never show raw HTML from the API (use `textContent`).
+**Data flow:** on load fetch `/events` (last 35 days) — older ranges fetched on demand when navigating back. Poll `/status` every 30 s while the tab is visible, `/events` and `/temperature` every 5 min. A failed `/temperature` keeps the last chart and raises no banner. On failure show "Can't reach the server — data as of HH:MM" and keep the last data. Never show raw HTML from the API (use `textContent`).
 
 **CSV columns:** apartment, kind, start (Kyiv local ISO), end, duration (min), start UTC, end UTC, flags.
 
@@ -268,7 +276,7 @@ One Scriptable script (`uptime.js`), families **small**, **medium**, **accessory
 
 ## 10. Security and privacy
 - Per-device 32-byte random tokens; on the Pi in root-only files; in the Worker as secrets; never in git (`.dev.vars`, `*.env` ignored).
-- The public API exposes only names, states and intervals.
+- The public API exposes only names, states, intervals and the temperature at Rayduzhna 71 (owner's decision, 2026-12-29).
 - The apartment names are street + building number, chosen by the owner knowing the page is public; no flat numbers anywhere.
 - Repo is public: no personal data, IPs or tunnel details in code or docs.
 
@@ -292,6 +300,7 @@ One Scriptable script (`uptime.js`), families **small**, **medium**, **accessory
 - Power cuts are the thing being tracked; "informed" only.
 - 2026-12-28: Telegram alerts for Rayduzhna 71, replacing the earlier "no notifications".
 - 2026-12-29: faster alerts: gap threshold 75 s instead of 120 s, return announced on the first heartbeat.
+- 2026-12-29: temperature at Rayduzhna 71, public: current value on its card, history in a section of its own.
 - Visual direction: Midnight + Daylight as dark/light of one design, Midnight typography, Auto/Light/Dark switch; responsive on PC/iPad/iPhone.
 - Every website section in §8 ("keep everything").
 - Widget: small, medium, lock-screen rectangular.

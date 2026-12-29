@@ -9,6 +9,12 @@ const j = (o: object) => JSON.stringify(o)
 it('keeps known fields and drops ts and device (rule 1)', () => {
   expect(validate(j({ boot: U, up: 12.5, ts: 1, device: 'rayduzhna' }))).toEqual({ boot: U, up: 12.5 })
 })
+it.each([1787, -4000, 8500])('keeps a temperature of %i hundredths', t => {
+  expect(validate(j({ boot: U, up: 1, t }))).toEqual({ boot: U, up: 1, t })
+})
+it.each([1787.5, '1787', 8501, -4001, null])('drops a bad temperature (%s) but keeps the heartbeat', t => {
+  expect(validate(j({ boot: U, up: 1, t }))).toEqual({ boot: U, up: 1 })
+})
 it('accepts a shutdown marker with a full previous-boot report at the limits', () => {
   const hb = { boot: U, up: 0, ev: 'poweroff', pb: P, pu: 3.2e8, pc: 'reboot' }
   expect(validate(j(hb))).toEqual(hb)

@@ -1,5 +1,6 @@
 import { derive, live } from './derive'
 import { kyivDayBounds } from './kyiv'
+import { latestTemperature, toTemperature } from './temperature'
 import type { Device, EventsBody, Interval, Kind, Span, StatusBody } from './model'
 
 // from the last span ending before `from` (its gap to the next span may overlap the range) to the newest; walks the (device, id) index
@@ -15,14 +16,14 @@ const reaches = (iv: Interval, from: number, now: number) => (iv.end ?? now) > f
 
 export async function statusBody(db: D1Database, devs: Device[], now: number): Promise<StatusBody> {
   const day = kyivDayBounds(now)
-  const res = await db.batch<Span>(devs.map(d => spansQuery(db, d.id, day.start)))
+  const res = await db.batch([...devs.map(d => spansQuery(db, d.id, day.start)), ...devs.map(d => latestTemperature(db, d.id))])
   return {
     now, day,
     devices: devs.map((device, i) => {
-      const spans = res[i].results
+      const spans = res[i].results as Span[]
       const today = derive(spans, now).filter(iv => iv.start < day.end && reaches(iv, day.start, now))
         .map((iv): [number, number | null, Kind] => [Math.max(iv.start, day.start), iv.end === null ? null : Math.min(iv.end, day.end), iv.kind])
-      return { ...device, ...live(spans, now), today }
+      return { ...device, ...live(spans, now), temp: toTemperature(res[devs.length + i].results[0]), today }
     }),
   }
 }

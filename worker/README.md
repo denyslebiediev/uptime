@@ -1,6 +1,6 @@
 # Worker
 
-Cloudflare Worker with a D1 database. It takes heartbeats from the Pis (`/hb`), serves `/status` and `/events`, and sends Telegram alerts for Rayduzhna 71. Run every command below from this folder.
+Cloudflare Worker with a D1 database. It takes heartbeats from the Pis (`/hb`), serves `/status`, `/events` and `/temperature`, and sends Telegram alerts for Rayduzhna 71. Run every command below from this folder.
 
 ## Develop
 

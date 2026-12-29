@@ -23,12 +23,12 @@ it('GET /status with an empty table returns both devices as unknown', async () =
   expect(res.headers.get(ACAO)).toBe('*')
   expect(res.headers.get('Cache-Control')).toBe('public, max-age=15')
   const b = await res.json<{ day: { start: number; end: number }; devices: object[] }>()
-  const unknown = { state: 'unknown', since: null, seen: null, flags: [], today: [] }
+  const unknown = { state: 'unknown', since: null, seen: null, flags: [], today: [], temp: null }
   expect(b.devices).toMatchObject([{ id: 'centralna', ...unknown }, { id: 'rayduzhna', ...unknown }])
   expect([82_800, 86_400, 90_000]).toContain(b.day.end - b.day.start)
   // only public fields (spec §10)
   expect(Object.keys(b).sort()).toEqual(['day', 'devices', 'now'])
-  expect(Object.keys(b.devices[0]).sort()).toEqual(['flags', 'id', 'name', 'seen', 'short', 'since', 'state', 'today'])
+  expect(Object.keys(b.devices[0]).sort()).toEqual(['flags', 'id', 'name', 'seen', 'short', 'since', 'state', 'temp', 'today'])
 })
 it('GET /events defaults to the last 35 days', async () => {
   const res = await get('/events')

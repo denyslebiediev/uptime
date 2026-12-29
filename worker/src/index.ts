@@ -4,6 +4,7 @@ import { recordHeartbeat } from './heartbeat'
 import { EVENTS_DEFAULT_DAYS, EVENTS_MAX_DAYS, MAX_BODY } from './model'
 import { notify } from './notify'
 import { eventsBody, statusBody } from './read'
+import { saveTemperature, temperatureBody } from './temperature'
 import { validate } from './validate'
 
 const DAY = 86_400
@@ -22,6 +23,7 @@ async function postHeartbeat(request: Request, env: Env, ctx: ExecutionContext):
   if (!hb) return Response.json({ error: 'bad_body' }, { status: 400 })
   const now = Math.floor(Date.now() / 1000)
   const status = await recordHeartbeat(env.DB, device, hb, now)
+  if (status === 204 && hb.t !== undefined) ctx.waitUntil(saveTemperature(env.DB, device, hb.t, now).catch(console.error))
   ctx.waitUntil(notify(env, now)) // announces a return at once; cron retries a failed send
   return status === 204 ? new Response(null, { status }) : Response.json({ error: 'stale' }, { status })
 }
@@ -44,6 +46,7 @@ async function route(request: Request, url: URL, env: Env): Promise<Response> {
     if (!success) return json({ error: 'rate_limited' }, 429)
     const now = Math.floor(Date.now() / 1000)
     if (url.pathname === '/status') return json(await statusBody(env.DB, devices(env), now), 200, 15)
+    if (url.pathname === '/temperature') return json(await temperatureBody(env.DB, devices(env), now), 200, 60)
     if (url.pathname === '/events') {
       const r = range(url.searchParams, now)
       return r ? json(await eventsBody(env.DB, devices(env), r.from, r.to, now), 200, 60) : json({ error: 'bad_range' }, 400)
