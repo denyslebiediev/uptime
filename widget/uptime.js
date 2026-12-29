@@ -16,7 +16,7 @@ const C = { bg: dyn('#ffffff', '#111419'), text: dyn('#15171c', '#e9ecf2'), mute
 const STATES = { on: ['bolt.fill', C.on], no_signal: ['bolt.slash.fill', C.off], rebooting: ['arrow.clockwise', C.muted],
   device_off: ['power', C.muted], stale: ['exclamationmark.triangle', C.warn], unknown: ['hourglass', C.muted] }
 // DrawContext ignores Color.dynamic (docs.scriptable.app/color), so the bar uses colors that read on #fff and #111419
-const BAR = { on: new Color('#30a46c', 0.5), future: new Color('#8b92a3', 0.25), power_off: new Color('#e5484d'), no_signal: new Color('#e5484d'),
+const BAR = { on: new Color('#2b9571'), future: new Color('#8b92a3', 0.25), power_off: new Color('#e5484d'), no_signal: new Color('#e5484d'),
   no_connection: new Color('#e0a100'), reboot: new Color('#8b92a3'), device_off: new Color('#8b92a3') }
 
 // Only network and cache code. Failure never writes the cache (Review Focus 1).
