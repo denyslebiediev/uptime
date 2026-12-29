@@ -38,7 +38,8 @@ export function periodStats(ev, device, start, end) {
   }
   let cuts = 0, longest = 0, longestOngoing = false
   for (const [d, kind, s, e] of ev.iv) {
-    if (d !== device || !isOff(kind) || s < start || s >= end) continue
+    // a cut that began earlier counts too, unless it was over by the period's start
+    if (d !== device || !isOff(kind) || s >= end || (s < start && (e ?? ev.now) <= start)) continue
     const len = (e ?? ev.now) - s
     cuts++
     if (len > longest) { longest = len; longestOngoing = e === null } // strict >: the first row wins ties

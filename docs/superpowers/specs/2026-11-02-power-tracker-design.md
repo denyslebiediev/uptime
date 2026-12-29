@@ -244,7 +244,7 @@ Every chart mark has a hover/tap tooltip with exact times. Status is never shown
 **Statistics rules** (pure functions, tested):
 - Periods in Europe/Kyiv: day = local midnight to next local midnight (23/24/25 h); week = ISO Monday 00:00; month = 1st 00:00.
 - Off-time = `power_off` + provisional open `no_signal`. `no_connection`, `reboot`, `device_off` are not off-time.
-- Off-hours are split by overlap with each period (a cut across midnight counts in both days). "Number of cuts" and "longest cut" count cuts that **start** in the period; an ongoing cut uses `now − start`, marked ongoing.
+- Off-hours are split by overlap with each period (a cut across midnight counts in both days). "Number of cuts" and "longest cut" count every cut that **overlaps** the period, at its full length, even beyond the period; an ongoing cut uses `now − start`, marked ongoing.
 - % with power = `1 − off / observed`, `observed = |period ∩ [first_seen, now]|` minus `device_off` time.
 - Both-off = `|off(A) ∩ off(B) ∩ period|`.
 - Heatmap cell for local hour h = off seconds in hour h ÷ seconds of hour h that actually elapsed in the window (DST-safe).

@@ -16,9 +16,13 @@ test('a whole-day cut on 2026-03-29 is 23 h off and 0 % with power', () => {
   const s = periodStats(ev([[C, 'power_off', K(2026, 3, 29), K(2026, 3, 30), []]]), C, K(2026, 3, 29), K(2026, 3, 30))
   assert.equal(s.off, 23 * H); assert.equal(s.observed, 23 * H); assert.equal(s.pct, 0)
 })
-test('a cut across midnight counts in both days but is one cut of the day it starts', () => {
+test('a cut across midnight splits its off-time but is a cut of both days, at full length', () => {
   const e = ev([[C, 'power_off', K(2026, 11, 1, 22), K(2026, 11, 2, 2), []]]), a = periodStats(e, C, D1, D2), b = periodStats(e, C, D2, D3)
-  assert.deepEqual([a.off, a.cuts, a.longest, b.off, b.cuts, b.longest], [2 * H, 1, 4 * H, 2 * H, 0, 0])
+  assert.deepEqual([a.off, a.cuts, a.longest, b.off, b.cuts, b.longest], [2 * H, 1, 4 * H, 2 * H, 1, 4 * H])
+})
+test('a cut that only touches midnight, or has zero length there, is a cut of one day', () => {
+  const cuts = (...x) => { const e = ev([[C, 'power_off', ...x, []]]); return [periodStats(e, C, D1, D2).cuts, periodStats(e, C, D2, D3).cuts] }
+  assert.deepEqual(cuts(D1 + H, D2), [1, 0]); assert.deepEqual(cuts(D2, D2 + H), [0, 1]); assert.deepEqual(cuts(D2, D2), [0, 1])
 })
 test('a 50-hour cut splits 14 h / 24 h / 12 h over three days', () => {
   assert.deepEqual(days(ev([[C, 'power_off', K(2026, 11, 1, 10), K(2026, 11, 3, 12), []]])), [14 * H, 24 * H, 12 * H])
