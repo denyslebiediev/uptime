@@ -69,7 +69,7 @@ Monorepo `uptime` at `~/git/personal/uptime` (GitHub: `denyslebiediev/uptime`, p
 | `widget/` | one Scriptable script + install notes |
 | `docs/` | this design, the plan, mockups |
 
-No KV, no Durable Objects: status is computed on read. One cron trigger runs every minute, only for Telegram alerts (`worker/src/notify.ts`); `offline_notice` holds what was announced.
+No KV, no Durable Objects: status is computed on read. Telegram alerts (`worker/src/notify.ts`) run after every heartbeat and from one cron trigger every minute, which waits inside its minute for the gap to pass; `offline_notice` holds what was announced.
 
 ## 5. How outages are detected (the core)
 
@@ -88,7 +88,7 @@ The device identity comes **only** from the bearer token; any device field in th
 
 ### 5.2 What the Worker stores
 
-One D1 table. A **span** is a run of heartbeats from one boot with no gap longer than **GAP = 120 s**.
+One D1 table. A **span** is a run of heartbeats from one boot with no gap longer than **GAP = 75 s** (one lost 30 s heartbeat is tolerated).
 
 ```sql
 CREATE TABLE span (
@@ -113,11 +113,11 @@ Raw heartbeats and derived events are **not** stored. Intervals are derived on r
 
 1. **Server time only.** No timestamp from the Pi is ever stored.
 2. **Write cap.** Same `boot` as `L`, `now − L.last_seen < 10`, no `ev` → `204`, no write.
-3. **Same boot, continuous.** Same `boot`, `now − L.last_seen ≤ 120` → update `last_seen = now`, `boot_at = MIN(boot_at, now − up)`, `shutdown = ev ?? 'none'` (so a normal heartbeat clears a stale shutdown marker).
-4. **Same boot, after a gap.** Same `boot`, gap `> 120` → insert a new span with the same `boot_id` and `boot_at`. Derived: *no connection* for the gap, zero hours without power.
+3. **Same boot, continuous.** Same `boot`, `now − L.last_seen ≤ 75` → update `last_seen = now`, `boot_at = MIN(boot_at, now − up)`, `shutdown = ev ?? 'none'` (so a normal heartbeat clears a stale shutdown marker).
+4. **Same boot, after a gap.** Same `boot`, gap `> 75` → insert a new span with the same `boot_id` and `boot_at`. Derived: *no connection* for the gap, zero hours without power.
 5. **New boot.** Different `boot` → insert a span with `boot_at = MAX(now − up, L.last_seen)`. If `now − up < L.last_seen − 30` the packet is stale or bogus → `409`, nothing written. First-ever heartbeat of a device just inserts.
 6. **Previous-boot report** (processed only together with rule 5). If `pb == L.boot_id`: `L.alive_until = clamp(L.boot_at + pu, L.last_seen, new.boot_at)` and `L.shutdown = pc` if `L.shutdown == 'none'`. Otherwise ignore. Idempotent.
-7. **Blips.** A `boot` change always yields an interval (power off / reboot), even if the gap was shorter than 120 s and the live status never showed "no signal".
+7. **Blips.** A `boot` change always yields an interval (power off / reboot), even if the gap was shorter than 75 s and the live status never showed "no signal".
 
 ### 5.4 Deriving intervals between consecutive spans `A → B`
 
@@ -134,7 +134,7 @@ New boot:
 - **no_connection** `[back, B.first_seen]` if non-empty, flagged `connecting` (router/ISP coming back).
 
 Trailing (after the latest span), live:
-- `now − L.last_seen ≤ 120` → **on**, since `boot_at` of the current boot.
+- `now − L.last_seen ≤ 75` → **on**, since `boot_at` of the current boot.
 - `L.shutdown == 'reboot'` and `now − L.last_seen ≤ 600` → **rebooting**.
 - `L.shutdown == 'poweroff'` → **device_off**.
 - else **no_signal** since `L.last_seen`: an open interval (`end = null`), counted in stats as **provisional power_off**. Past 24 h, also flag `stale` ("no signal for N days — check the device").
@@ -291,6 +291,7 @@ One Scriptable script (`uptime.js`), families **small**, **medium**, **accessory
 - Pis push to a Cloudflare Worker; public GitHub Pages site; iOS Scriptable widget.
 - Power cuts are the thing being tracked; "informed" only.
 - 2026-12-28: Telegram alerts for Rayduzhna 71, replacing the earlier "no notifications".
+- 2026-12-29: faster alerts: gap threshold 75 s instead of 120 s, return announced on the first heartbeat.
 - Visual direction: Midnight + Daylight as dark/light of one design, Midnight typography, Auto/Light/Dark switch; responsive on PC/iPad/iPhone.
 - Every website section in §8 ("keep everything").
 - Widget: small, medium, lock-screen rectangular.
@@ -301,9 +302,9 @@ One Scriptable script (`uptime.js`), families **small**, **medium**, **accessory
 - Remote access to both Pis by SSH through Cloudflare Tunnel; the blank-Pi guide sets it up (§6.5).
 
 **Builder's calls already made (owner can override)**
-- 30 s heartbeat, 120 s gap threshold, 10 min reboot window, 24 h "stale".
+- 30 s heartbeat, 75 s gap threshold, 10 min reboot window, 24 h "stale".
 - D1 over Durable Objects/KV.
-- Alerts: sent from a one-minute cron, in Ukrainian, silent for reboots under 10 minutes; the return message names the cause.
+- Alerts: in Ukrainian, silent for reboots under 10 minutes; the return message names the cause.
 - API on `uptime-api.denyslebiediev.com`; repo and site path `uptime`.
 - No-build static site; TypeScript Worker; bash + curl client.
 - Hardware watchdog on both Pis; Ethernet preferred.

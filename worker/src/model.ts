@@ -11,5 +11,5 @@ export interface StatusDevice extends Device, Live { today: [number, number | nu
 export interface StatusBody { now: number; day: { start: number; end: number }; devices: StatusDevice[] }
 export interface EventsDevice extends Device, Live { first_seen: number | null }
 export interface EventsBody { now: number; from: number; to: number; devices: EventsDevice[]; iv: [string, Kind, number, number | null, Flag[]][] } // iv rows: [device, kind, start, end, flags], unclipped, sorted by start
-export const GAP = 120, WRITE_CAP = 10, REBOOT_WINDOW = 600, STALE_AFTER = 86_400, STALE_TOLERANCE = 30, MAX_BODY = 512, UP_MAX = 3.2e8
+export const GAP = 75, WRITE_CAP = 10, REBOOT_WINDOW = 600, STALE_AFTER = 86_400, STALE_TOLERANCE = 30, MAX_BODY = 512, UP_MAX = 3.2e8
 export const EVENTS_DEFAULT_DAYS = 35, EVENTS_MAX_DAYS = 400

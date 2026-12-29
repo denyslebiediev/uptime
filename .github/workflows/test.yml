@@ -14,7 +14,7 @@ jobs:
           node-version: lts/*
           cache: npm
           cache-dependency-path: worker/package-lock.json
-      - run: npm ci && npm test
+      - run: npm ci && npm run typecheck && npm test
   site:
     runs-on: ubuntu-latest
     steps:

@@ -6,7 +6,7 @@
   "observability": { "enabled": true },
   "workers_dev": false,
   "routes": [{ "pattern": "uptime-api.denyslebiediev.com", "custom_domain": true }],
-  // every minute: Telegram alerts (src/notify.ts)
+  // every minute: Telegram alerts (src/notify.ts); a run waits inside its minute for the gap to pass
   "triggers": { "crons": ["* * * * *"] },
   // read replication is opt-in, so it stays off
   "d1_databases": [{ "binding": "DB", "database_name": "uptime", "database_id": "5ea6cd44-df1c-44cc-9f5c-ddd4574ae029", "migrations_dir": "migrations" }],

@@ -40,16 +40,16 @@ it('live([]) is unknown with nulls', () => {
   expect(live([], T)).toEqual({ state: 'unknown', since: null, seen: null, flags: [] })
   expect(derive([], T)).toEqual([])
 })
-it('on while now − last_seen ≤ 120, since boot_at', () => {
-  expect(live([sp()], T + 120)).toEqual({ state: 'on', since: T - 3600, seen: T, flags: [] })
-  expect(derive([sp()], T + 120)).toEqual([])
+it('on while now − last_seen ≤ 75, since boot_at', () => {
+  expect(live([sp()], T + 75)).toEqual({ state: 'on', since: T - 3600, seen: T, flags: [] })
+  expect(derive([sp()], T + 75)).toEqual([])
 })
 it('on wins over a fresh reboot marker', () => {
   expect(live([sp({ shutdown: 'reboot' })], T + 60).state).toEqual('on')
 })
-it('no_signal after 120 s is an open provisional interval', () => {
-  expect(live([sp()], T + 121)).toEqual({ state: 'no_signal', since: T, seen: T, flags: [] })
-  expect(derive([sp()], T + 121)).toEqual([iv('no_signal', T, null, ['provisional'])])
+it('no_signal after 75 s is an open provisional interval', () => {
+  expect(live([sp()], T + 76)).toEqual({ state: 'no_signal', since: T, seen: T, flags: [] })
+  expect(derive([sp()], T + 76)).toEqual([iv('no_signal', T, null, ['provisional'])])
 })
 it('rebooting up to 600 s after a reboot marker', () => {
   const R = [sp({ shutdown: 'reboot' })]

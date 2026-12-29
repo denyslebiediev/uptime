@@ -1,7 +1,7 @@
 import { devices } from './config'
 import { derive, live } from './derive'
 import { kyivTime } from './kyiv'
-import type { Span } from './model'
+import { GAP, type Span } from './model'
 import { spansQuery } from './read'
 
 const DEVICE = 'rayduzhna'
@@ -36,18 +36,21 @@ async function send(env: Env, text: string): Promise<void> {
   if (!res.ok) throw new Error(`Telegram ${res.status}: ${await res.text()}`)
 }
 
-// Runs every minute. The row changes only after Telegram accepts the message, so a failed send is retried on the next run.
-export async function notify(env: Env, now: number): Promise<void> {
+// Runs from cron and after every heartbeat. The row changes before the send, so overlapping runs send once; a failed send puts it back for the next run.
+// Returns the second at which the device would count as silent, or null when it is not on.
+export async function notify(env: Env, now: number): Promise<number | null> {
+  const add = (at: number) => env.DB.prepare('INSERT OR IGNORE INTO offline_notice (device, since) VALUES (?1, ?2)').bind(DEVICE, at).run()
+  const remove = () => env.DB.prepare('DELETE FROM offline_notice WHERE device = ?1').bind(DEVICE).run()
   const notice = await env.DB.prepare('SELECT since FROM offline_notice WHERE device = ?1').bind(DEVICE).first<{ since: number }>()
   const { results: spans } = await spansQuery(env.DB, DEVICE, notice?.since ?? now).all<Span>()
-  const { state, since } = live(spans, now)
+  const { state, since, seen } = live(spans, now)
   const name = devices(env).find(d => d.id === DEVICE)!.name.uk
   if (state === 'on' && notice) {
-    await send(env, backText(name, spans, notice.since, now))
-    await env.DB.prepare('DELETE FROM offline_notice WHERE device = ?1').bind(DEVICE).run()
+    if ((await remove()).meta.changes) await send(env, backText(name, spans, notice.since, now)).catch(async e => { await add(notice.since); throw e })
   } else if ((state === 'no_signal' || state === 'device_off') && !notice) {
     const at = kyivTime(since!)
-    await send(env, state === 'device_off' ? `⚪️ ${name}: пристрій вимкнено вручну о ${at}.` : `🔴 ${name}: немає зв'язку з ${at}. Ймовірно, немає світла.`)
-    await env.DB.prepare('INSERT INTO offline_notice (device, since) VALUES (?1, ?2)').bind(DEVICE, since).run()
+    const text = state === 'device_off' ? `⚪️ ${name}: пристрій вимкнено вручну о ${at}.` : `🔴 ${name}: немає зв'язку з ${at}. Ймовірно, немає світла.`
+    if ((await add(since!)).meta.changes) await send(env, text).catch(async e => { await remove(); throw e })
   }
+  return state === 'on' ? seen! + GAP + 1 : null
 }

@@ -70,7 +70,7 @@ npx wrangler secret put TOKEN_CENTRALNA
 
 ## Telegram alerts
 
-A cron trigger runs `src/notify.ts` every minute. It sends one message when Rayduzhna 71 goes silent for more than 2 minutes and one when it is back, with what happened and for how long. The `offline_notice` table remembers what was announced, so a failed send is retried a minute later. Planned reboots under 10 minutes send nothing.
+`src/notify.ts` sends one message when Rayduzhna 71 has been silent for more than 75 seconds and one on its first heartbeat back, with what happened and for how long. It runs after every heartbeat and from a cron trigger every minute; a cron run waits until the second the 75 seconds pass. The `offline_notice` table remembers what was announced, so a failed send is retried within a minute. Planned reboots under 10 minutes send nothing.
 
 To connect a bot, or to change the bot or the chat:
 

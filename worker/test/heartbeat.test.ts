@@ -38,18 +38,18 @@ it.each(['ev first', 'regular first'])('rule 2 holds under concurrency: an ev be
   await Promise.all(beats.map(b => b()))
   expect(await rows()).toMatchObject([{ last_seen: T + 30, shutdown: 'reboot' }])
 })
-it('rule 3: same boot ≤ 120 s updates last_seen, keeps MIN boot_at, clears the marker', async () => {
+it('rule 3: same boot ≤ 75 s updates last_seen, keeps MIN boot_at, clears the marker', async () => {
   await rec(A, 100, T, { ev: 'reboot' })
-  await rec(A, 219, T + 120)
-  expect(await rows()).toMatchObject([{ last_seen: T + 120, boot_at: T - 100, shutdown: 'none' }])
+  await rec(A, 174, T + 75)
+  expect(await rows()).toMatchObject([{ last_seen: T + 75, boot_at: T - 100, shutdown: 'none' }])
   await rec(A, 250.5, T + 150)
   expect(await rows()).toMatchObject([{ last_seen: T + 150, boot_at: T - 101 }])
 })
-it('rule 4: same boot after > 120 s → new span, same boot_at, no power cut', async () => {
+it('rule 4: same boot after > 75 s → new span, same boot_at, no power cut', async () => {
   await rec(A, 100, T)
-  await rec(A, 221, T + 121)
-  expect((await rows())[1]).toMatchObject({ boot_id: A, boot_at: T - 100, first_seen: T + 121, last_seen: T + 121 })
-  expect(derive(await rows(), T + 121)).toEqual([iv('no_connection', T, T + 121)])
+  await rec(A, 176, T + 76)
+  expect((await rows())[1]).toMatchObject({ boot_id: A, boot_at: T - 100, first_seen: T + 76, last_seen: T + 76 })
+  expect(derive(await rows(), T + 76)).toEqual([iv('no_connection', T, T + 76)])
 })
 it('rule 5: new boot → boot_at = MAX(now − up, L.last_seen)', async () => {
   await rec(A, 100, T)
