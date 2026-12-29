@@ -6,9 +6,10 @@
 /**
  * @typedef {{ id: string, name: { uk: string, en: string }, short: { uk: string, en: string },
  *   state: 'on' | 'no_signal' | 'rebooting' | 'device_off' | 'unknown', since: number | null, seen: number | null, flags: Flag[],
- *   today: [number, number | null, Kind][] }} StatusDevice
+ *   today: [number, number | null, Kind][], temp?: { c: number, at: number } | null }} StatusDevice
  */
 /** @typedef {{ now: number, day: { start: number, end: number }, devices: StatusDevice[] }} StatusBody */
+/** @typedef {{ now: number, devices: { id: string, points: [at: number, c: number][] }[] }} TemperatureBody */
 
 export const API_DEFAULT = 'https://uptime-api.denyslebiediev.com'
 

@@ -6,6 +6,7 @@ import { renderHeader } from './render/header.js'
 import { renderCards } from './render/cards.js'
 import { renderSummary, periodRange, firstSeen } from './render/summary.js'
 import { renderTimeline } from './render/timeline.js'
+import { renderTemperature } from './render/temperature.js'
 import { renderBars } from './render/bars.js'
 import { renderHeatmap } from './render/heatmap.js'
 import { renderEvents, downloadCsv } from './render/events.js'
@@ -14,7 +15,7 @@ import { initTooltip } from './render/tooltip.js'
 /**
  * What every render*(el, v) gets. `ev` is the merged /events data: from = earliest loaded `from`, to = now.
  * @typedef {{ lang: import('./i18n.js').Lang, now: number, ok: boolean, asOf: number | null, agoSec: number,
- *   status: import('./api.js').StatusBody | null, ev: import('./stats.js').Events | null,
+ *   status: import('./api.js').StatusBody | null, ev: import('./stats.js').Events | null, temp: import('./api.js').TemperatureBody | null, range: '24h' | '7d' | '30d',
  *   period: 'day' | 'week' | 'month', offset: number, filter: 'all' | string, showAll: boolean }} View
  */
 
@@ -25,11 +26,11 @@ initTheme($('tseg'))
 initTooltip($('ui'), $('tip'))
 
 const S = {
-  status: null, events: null, older: [], from0: null, loadedFrom: Infinity, okStatus: true, okEvents: true, clock: null,
+  status: null, events: null, temp: null, range: '7d', older: [], from0: null, loadedFrom: Infinity, okStatus: true, okEvents: true, clock: null,
   statusOkAt: 0, wallAt: Date.now(), triedStatus: -Infinity, triedEvents: -Infinity, period: 'week', offset: 0, filter: 'all', showAll: false, loading: false,
 }
 const SECTIONS = [[renderHeader, '.in'], [renderCards, '#cards'], [renderSummary, '#summary'], [renderTimeline, '#days'],
-  [renderBars, '#sm'], [renderHeatmap, '#heat'], [renderEvents, '#events']]
+  [renderTemperature, '#temp'], [renderBars, '#sm'], [renderHeatmap, '#heat'], [renderEvents, '#events']]
 
 // server clock plus the monotonic time since its last good reply, so a wrong device clock does not matter
 const serverNow = () => S.clock ? Math.floor(S.clock.server + (performance.now() - S.clock.at) / 1000) : Math.floor(Date.now() / 1000)
@@ -43,7 +44,7 @@ function view() {
     lang, now, ok: S.okStatus && S.okEvents, asOf: S.status?.now ?? S.events?.now ?? null,
     agoSec: Math.round((performance.now() - S.statusOkAt) / 1000), status: S.status,
     ev: S.events && { now, from: S.loadedFrom, to: now, devices: S.events.devices, iv: mergeIv(S.older, S.events.iv) },
-    period: S.period, offset: S.offset, filter: S.filter, showAll: S.showAll,
+    temp: S.temp, range: S.range, period: S.period, offset: S.offset, filter: S.filter, showAll: S.showAll,
   }
 }
 
@@ -84,6 +85,12 @@ async function poll(path) {
   if (good && !isStatus) ensureFrom(periodRange(S.period, S.offset, serverNow()).start) // retries a range a failed older load left at '…'
 }
 
+/** Beside /events, and without its error banner: the page is about power, so an old chart just stays. */
+async function loadTemperature() {
+  const { data, ok } = await loadWithFallback(BASE + '/temperature', null)
+  if (ok) { S.temp = data; render() }
+}
+
 /** Loads older /events rows back to t (never before the first heartbeat), at most 400 days per request. */
 async function ensureFrom(t) {
   if (!S.events || S.loading || t >= S.loadedFrom || S.loadedFrom <= firstSeen(S.events)) return
@@ -122,7 +129,7 @@ function tick() {
   // /events waits 5 min only once it has data and its last attempt was good; until then it retries every 30 s
   const events = at - S.triedEvents >= (S.events && S.okEvents ? 300_000 : 30_000)
   if (status) poll('/status')
-  if (events) poll(eventsPath())
+  if (events) { poll(eventsPath()); loadTemperature() }
   if (!status && !events) draw(SECTIONS.slice(0, 1))
 }
 
@@ -133,6 +140,8 @@ $('ui').addEventListener('click', e => {
   if (p) { S.period = p.dataset.p; S.offset = 0 }
   if (nav) S.offset = Math.max(0, S.offset + Number(nav.dataset.nav))
   if (p || nav) { ensureFrom(periodRange(S.period, S.offset, serverNow()).start); render() }
+  const r = e.target.closest('[data-r]')
+  if (r) { S.range = r.dataset.r; render() }
   const f = e.target.closest('[data-f]'), more = e.target.closest('.more')
   if (f) { S.filter = f.dataset.f; S.showAll = false }
   if (more) S.showAll = true
@@ -151,3 +160,4 @@ setInterval(tick, 1000)
 render()
 poll('/status')
 poll(eventsPath())
+loadTemperature()

@@ -1,7 +1,7 @@
 // The two live status cards: state, live duration, today's bar and the off-time totals.
 import { t } from '../i18n.js'
 import { periodBounds } from '../time.js'
-import { fmtDuration, stamp } from '../format.js'
+import { fmtDuration, fmtTemp, stamp } from '../format.js'
 import { periodStats } from '../stats.js'
 import { h, icon } from './header.js'
 
@@ -74,6 +74,8 @@ export function renderCards(el, v) {
     const firstSeen = v.ev ? v.ev.devices.find(x => x.id === d.id)?.first_seen ?? null : d.state === 'unknown' ? null : day.start
     const weekOff = v.ev && !none ? fmtDuration(periodStats(v.ev, d.id, week.start, week.end).off, v.lang) : '—'
     return h('div', { className: `scard ${s.tone}` },
+      // a reading older than 5 min (a cut, or the sensor is gone) shows its time instead of "now"
+      !!d.temp && h('div', { className: 'tnow' }, `${fmtTemp(d.temp.c, v.lang)}C`, h('small', null, v.now - d.temp.at <= 300 ? t(v.lang, 'temp_now') : stamp(d.temp.at, v.now, v.lang))),
       h('div', { className: 'row' }, h('span', { className: 'dot' }), name),
       h('div', { className: 'state' }, icon(s.icon), s.word, s.note && h('small', null, s.note)),
       h('div', { className: 'dur' }, s.dur, s.since && h('small', null, t(v.lang, 'since', { time: s.since }))),

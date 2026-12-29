@@ -24,6 +24,9 @@ export const fmtDate = (ts, lang) => fmt(LOCALE[lang], { day: 'numeric', month: 
 export const fmtWeekday = (ts, lang) => fmt(LOCALE[lang], { weekday: 'short' }).format(ts * 1000)
 export const fmtMonth = (ts, lang) => fmt(LOCALE[lang], { month: 'long', year: 'numeric' }).format(ts * 1000)
 
+/** "17.9°" / "17,9°" */
+export const fmtTemp = (c, lang) => `${new Intl.NumberFormat(LOCALE[lang], { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(c)}°`
+
 /** "14:05" when ts is on ref's Kyiv day, else "Sun 1 Nov, 23:59". */
 export const stamp = (ts, ref, lang) =>
   periodBounds('day', ts).start === periodBounds('day', ref).start ? fmtTime(ts) : `${fmtDay(ts, lang)}, ${fmtTime(ts)}`
