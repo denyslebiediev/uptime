@@ -1,6 +1,8 @@
 # Scriptable widget
 
-Small, medium and lock-screen (rectangular) widget for the iPhone. It reads `GET /status` and caches the last good answer.
+Small, medium and lock-screen (rectangular) widget for the iPhone. It reads `GET /status` and caches the last good answer. The apartment with a thermometer also shows its temperature.
+
+To update, copy `uptime.js` over the old file; the widgets pick it up at their next refresh.
 
 ## Install
 
@@ -13,8 +15,8 @@ Small, medium and lock-screen (rectangular) widget for the iPhone. It reads `GET
 
 | # | Action | Expected |
 |---|---|---|
-| 1 | Run `uptime` in Scriptable while online | Medium preview: icon, word, live duration, `since HH:MM`, a bar with a grey future part, `Today off …`, `as of HH:MM` = now in Kyiv time |
-| 2 | Add small, medium and lock-screen rectangular widgets; tap each one | Layout as in the mockup; lock screen: one row per apartment plus the `as of` line, no bar. Each tap opens `https://uptime.denyslebiediev.com/` |
+| 1 | Run `uptime` in Scriptable while online | Medium preview: icon, word, live duration, `since HH:MM`, a bar with a grey future part, `Today off …`, `as of HH:MM` = now in Kyiv time; the temperature at the end of the `Rayduzhna 71` row, the same as on the site |
+| 2 | Add small, medium and lock-screen rectangular widgets; tap each one | Layout as in the mockup; lock screen: one row per apartment plus the `17.6° · as of` line, no bar. Each tap opens `https://uptime.denyslebiediev.com/` |
 | 3 | Add a large widget | `Use small, medium or lock-screen`, wrapped, no crash |
 | 4 | Watch for 2 min | Durations count up; `since` and `as of` stay fixed |
 | 5 | Switch light ↔ dark | Background and text switch; bar segments visible in both |
@@ -26,3 +28,4 @@ Small, medium and lock-screen (rectangular) widget for the iPhone. It reads `GET
 | 11 | Settings › General › Date & Time: turn off Set Automatically, Time Zone London, run, then undo | `since` and `as of` still match the site (Kyiv time), not the phone clock |
 | 12 | While a device has no heartbeat yet | `Waiting for the first signal` / `Очікуємо перший сигнал`, hourglass icon, no duration |
 | 13 | Online: right after `const got = await load()` add `got.data.devices[0].state = 'rebooting'; Object.assign(got.data.devices[1], { state: 'no_signal', flags: ['stale'] })`, run, then undo | Column 1: `arrow.clockwise` + `Rebooting`; column 2: `exclamationmark.triangle` + `Check the device`, no `probably a power cut`; no crash |
+| 14 | Online: right after `const got = await load()` add `got.data.devices[1].temp.at -= 3600`, run; change it to `got.data.devices[1].temp = null`, run, then undo | First the temperature is grey, and on the lock screen its time follows it, an hour ago; then it is gone; nothing else moves |

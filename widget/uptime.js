@@ -95,6 +95,16 @@ function txt(s, str, size, color, weight) {
   return t
 }
 
+const deg = c => `${c.toFixed(1).replace('.', UK ? ',' : '.')}°`
+const isOld = (temp, now) => now - temp.at > 300 // a cut, or the sensor is gone
+
+// at the end of a name row; an old reading is grey
+function addTemp(row, d, now) {
+  if (!d.temp) return
+  row.addSpacer()
+  txt(row, deg(d.temp.c), 13, isOld(d.temp, now) ? C.muted : C.text, 'semi')
+}
+
 function newWidget(fam) {
   const w = new ListWidget()
   w.url = SITE
@@ -124,6 +134,7 @@ function small(w, data, offline) {
     addIcon(top, key, 11)
     top.addSpacer(4)
     txt(top, d.name[UK ? 'uk' : 'en'], 11, C.muted)
+    addTemp(top, d, data.now)
     const row = w.addStack()
     row.centerAlignContent()
     txt(row, L[key], 13, STATES[key][1], 'semi')
@@ -140,10 +151,12 @@ function medium(w, data, offline) {
     s.layoutVertically()
     s.size = new Size(COL, 0)
     const top = s.addStack()
+    top.size = new Size(0, 16) // the same with and without a temperature, so the columns line up
     top.centerAlignContent()
     addIcon(top, key, 12)
     top.addSpacer(4)
     txt(top, d.name[UK ? 'uk' : 'en'], 11, C.muted)
+    addTemp(top, d, data.now)
     s.addSpacer(6)
     txt(s, L[key], 12, STATES[key][1], 'semi')
     if (key !== 'unknown') {
@@ -171,7 +184,9 @@ function lock(w, data, offline) {
     row.addSpacer()
     if (key !== 'unknown') addLive(row, d, Font.boldSystemFont(13))
   }
-  txt(w, asOf(data, offline), 10, C.text)
+  // the lock screen has one color, so an old reading carries its time instead of turning grey
+  const temp = data.devices.find(d => d.temp)?.temp
+  txt(w, (temp ? `${deg(temp.c)}${isOld(temp, data.now) ? ` (${hhmm(temp.at)})` : ''} · ` : '') + asOf(data, offline), 10, C.text)
 }
 
 const FAMILIES = { small, medium, accessoryRectangular: lock }
