@@ -19,7 +19,18 @@ setup() {
   echo "$B" > "$T/proc/sys/kernel/random/boot_id"
   echo '12345.67 99999.99' > "$T/proc/uptime"
   export UPTIME_HB_ETC=$T/etc UPTIME_HB_STATE_DIR=$T/state UPTIME_HB_PROC=$T/proc UPTIME_HB_INTERVAL=0
+  export UPTIME_HB_SYS=$T/sys UPTIME_HB_DEV=$T/dev
   export FAKE_DIR=$T/fake FAKE_CURL_EXIT=0 FAKE_JOBS=
+}
+# thermo REPLY_HEX [HID_ID]: a USB thermometer as hidraw1 (hidraw0 is its keyboard half); the 8 dots stand where the question is written
+thermo() {
+  mkdir -p "$T/dev"
+  for i in 0 1; do
+    mkdir -p "$T/sys/class/hidraw/hidraw$i/device"
+    printf 'HID_ID=%s\nHID_PHYS=usb-0000:01:00.0-1.1/input%s\n' "${2:-0003:00003553:0000A001}" "$i" > "$T/sys/class/hidraw/hidraw$i/device/uevent"
+  done
+  # shellcheck disable=SC2001,SC2059
+  printf "........$(sed 's/../\\x&/g' <<<"$1")" > "$T/dev/hidraw1"
 }
 eq() {
   if [ "$2" = "$3" ]; then pass=$((pass + 1))
@@ -71,6 +82,20 @@ setup; echo "$P 500.25 none" > "$T/state/state"; "$HB" once >/dev/null
 eq "first good beat replaces the delivered prev report" "$(state)" "$B 12345.67 none"
 setup; echo "$P 500.25 none" > "$T/state/state"; FAKE_JOBS='42 reboot.target start waiting' FAKE_CURL_EXIT=7; "$HB" stop >/dev/null
 eq "offline stop keeps an undelivered prev report" "$(state)" "$P 500.25 none"
+TB=${BASE%\}}
+setup; thermo 8080079e4e200000800106fb4e200000; "$HB" once >/dev/null
+eq "thermometer: the probe goes into the beat" "$(body 1)" "$TB,\"t\":1787}"
+eq "thermometer: the question it is asked" "$(head -c 8 "$T/dev/hidraw1" | od -An -v -tx1 | tr -d ' \n')" 0180330100000000
+setup; thermo 8080079e4e2000008001ff384e200000; "$HB" once >/dev/null
+eq "thermometer: below zero" "$(body 1)" "$TB,\"t\":-200}"
+for r in 8080079e4e20000080014e204e200000 8080079e 0180330100000000800106fb4e200000 ''; do
+  setup; thermo "$r"; "$HB" once >/dev/null; rc=$?
+  eq "thermometer: no reading in '$r' still sends the beat" "$rc $(body 1)" "0 $BASE"
+done
+setup; thermo 8080079e4e200000800106fb4e200000 0003:0000046D:0000C31C; "$HB" once >/dev/null
+eq "thermometer: another HID device is left alone" "$(body 1) $(head -c 8 "$T/dev/hidraw1")" "$BASE ........"
+setup; thermo 8080079e4e200000800106fb4e200000; FAKE_JOBS='42 reboot.target start waiting'; "$HB" stop >/dev/null
+eq "stop: does not wait for the thermometer" "$(body 1)" "$TB,\"ev\":\"reboot\"}"
 osrel() { printf 'PRETTY_NAME="%s"\nVERSION_CODENAME=%s\n' "$1" "$2" > "$T/os"; }
 for c in 'Debian GNU/Linux 13 (trixie)|trixie|trixie is supported' 'Debian GNU/Linux 12 (bookworm)|bookworm|bookworm is supported' \
          'Raspbian GNU/Linux 11 (bullseye)|bullseye|bullseye is not bookworm or trixie: heartbeat only, no host-wide changes'; do

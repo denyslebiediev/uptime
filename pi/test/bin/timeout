@@ -1,0 +1,3 @@
+#!/bin/bash
+# Fake timeout (macOS has none): runs the command without a limit.
+shift; exec "$@"

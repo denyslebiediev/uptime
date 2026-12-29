@@ -1,6 +1,6 @@
 # uptime
 
-Power-cut tracker for two apartments. A Raspberry Pi in each sends a heartbeat every 30 s to a Cloudflare Worker, which derives power cuts, connection drops, reboots and switch-offs from them. A public page and an iOS widget show the result, all in Kyiv time. A Telegram bot reports when Rayduzhna 71 goes offline and comes back ([worker/README.md](worker/README.md#telegram-alerts)).
+Power-cut tracker for two apartments. A Raspberry Pi in each sends a heartbeat every 30 s to a Cloudflare Worker, which derives power cuts, connection drops, reboots and switch-offs from them. A public page and an iOS widget show the result, all in Kyiv time. A Telegram bot reports when Rayduzhna 71 goes offline and comes back ([worker/README.md](worker/README.md#telegram-alerts)). A USB thermometer on the Pi there adds the temperature ([pi/README.md](pi/README.md#thermometer-optional)).
 
 **Site:** https://uptime.denyslebiediev.com/ · **API:** https://uptime-api.denyslebiediev.com/status
 
@@ -19,7 +19,7 @@ Tests (same as [test.yml](.github/workflows/test.yml)):
 ```bash
 (cd worker && npm ci && npm test)
 for tz in Europe/Kyiv UTC America/New_York; do TZ=$tz node --test 'site/test/*.test.js' || break; done
-shellcheck pi/uptime-hb pi/install.sh pi/test/run.sh pi/test/bin/curl pi/test/bin/systemctl worker/scripts/telegram.sh && bash pi/test/run.sh
+shellcheck pi/uptime-hb pi/install.sh pi/test/run.sh pi/test/bin/curl pi/test/bin/systemctl pi/test/bin/timeout worker/scripts/telegram.sh && bash pi/test/run.sh
 ```
 
 Run it locally:

@@ -6,6 +6,8 @@ case ${1:-} in loop|once|stop) mode=$1 ;; *) echo "usage: uptime-hb loop|once|st
 ETC=${UPTIME_HB_ETC:-/etc/uptime-hb}
 STATE_DIR=${UPTIME_HB_STATE_DIR:-/var/lib/uptime-hb}
 PROC=${UPTIME_HB_PROC:-/proc}
+SYS=${UPTIME_HB_SYS:-/sys}
+DEV=${UPTIME_HB_DEV:-/dev}
 INTERVAL=${UPTIME_HB_INTERVAL:-30}
 # shellcheck source=/dev/null
 . "$ETC/env"
@@ -23,12 +25,29 @@ if [ "${pb:-}" != "$boot" ] && [[ ${pb:-} =~ $uuid_re ]] && [[ ${pu:-} =~ $up_re
 fi
 held=$prev  # that report stays on disk until this boot first reaches the Worker (spec §6.3)
 
+# probe of a USB thermometer (PCsensor TEMPer2) in hundredths of a degree C; prints nothing without a good reading.
+# 1 s at most: a stuck sensor plus one lost beat must stay under the Worker's 75 s gap, or it looks like an outage.
+probe() {
+  local d hex n
+  for d in "$SYS"/class/hidraw/*; do
+    case $(cat "$d/device/uevent" 2>/dev/null) in *0003:00003553:0000A001*/input1*) ;; *) continue ;; esac
+    # shellcheck disable=SC2016
+    hex=$(timeout 1 bash -c 'exec 3<>"$1" && printf "\x01\x80\x33\x01\0\0\0\0" >&3 && head -c 16 <&3 | od -An -v -tx1 | tr -d " \n"' _ "$DEV/${d##*/}" 2>/dev/null)
+    # bytes 10-11 hold the probe, signed; 4e20 means none is connected
+    [[ ${#hex} = 32 && $hex = 8080* && ${hex:20:4} != 4e20 ]] || continue
+    n=$((16#${hex:20:4}))
+    echo $((n > 32767 ? n - 65536 : n))
+    return
+  done
+}
+
+temp=''
 # send MAX_TIME [EV]: sets $up, $err; returns curl's status
 send() {
   read -r up _ < "$PROC/uptime"
   local ev=''
   [ -z "${2:-}" ] || ev=",\"ev\":\"$2\""
-  local body="{\"boot\":\"$boot\",\"up\":$up$ev$prev}"
+  local body="{\"boot\":\"$boot\",\"up\":$up$ev$prev${temp:+,\"t\":$temp}}"
   err=$(curl -fsS --connect-timeout 5 --max-time "$1" -H @"$ETC/auth" -H 'Content-Type: application/json' --data "$body" "$UPTIME_HB_URL" 2>&1)
 }
 
@@ -40,6 +59,7 @@ save() {
 }
 
 beat() {
+  temp=$(probe)
   send 10; rc=$?
   if [ "$rc" = 0 ]; then [ -z "$held" ] || { held=''; save none; }; elif [ -z "$held" ]; then save none; fi
   if [ "$rc" = 0 ]; then msg='heartbeat ok'; else msg="heartbeat failing: $err"; fi

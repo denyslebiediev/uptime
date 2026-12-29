@@ -44,6 +44,16 @@ Hardware: a high-endurance SD card; Ethernet preferred.
 2. On Wi-Fi, first run `sudo raspi-config nonint do_wifi_country UA`. Then run `sudo ./install.sh` and answer each host-wide prompt deliberately. For example, decline the volatile journal if you rely on persistent logs to debug cloudflared.
 3. Nothing here touches cloudflared or its config: `systemctl is-active cloudflared` must still print `active`.
 
+## Thermometer (optional)
+
+Plug a PCsensor TEMPer2 USB thermometer with its probe into the Pi. There is nothing to set up: the heartbeat finds it and sends the probe's temperature, and the site shows it within a minute. Keep the probe away from the Pi. To see what it sends:
+
+```sh
+curl -s https://uptime-api.denyslebiediev.com/status | grep -o '"temp":{[^}]*}'
+```
+
+If nothing comes, check that `lsusb` lists `3553:a001`.
+
 ## Updating
 
 Copy the files with the command above. On the Pi: `cd ~/uptime-pi && sudo ./install.sh`, pressing Enter at the device and token prompts to keep both.
