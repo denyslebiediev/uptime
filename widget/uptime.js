@@ -44,6 +44,7 @@ try { TIME = mkTime('Europe/Kyiv') } catch (e) { TIME = mkTime('Europe/Kiev') }
 const hhmm = t => TIME.format(t * 1000)
 
 function fmtDur(sec) {
+  if (sec > 0 && sec < 60) return UK ? '<1 хв' : '<1m'
   const m = Math.floor(Math.max(0, sec) / 60), h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0')
   return UK ? (h > 0 ? `${h} год ${mm} хв` : `${m} хв`) : (h > 0 ? `${h}h ${mm}m` : `${m}m`)
 }

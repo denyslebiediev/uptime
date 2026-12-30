@@ -8,6 +8,7 @@ const DEVICE = 'rayduzhna'
 
 // same style as the site's fmtDuration: "2 год 05 хв"
 const dur = (sec: number) => {
+  if (sec < 60) return 'менше хвилини'
   const m = Math.floor(sec / 60), h = Math.floor(m / 60)
   return h ? `${h} год ${String(m % 60).padStart(2, '0')} хв` : `${m} хв`
 }

@@ -7,7 +7,8 @@ const U = (...a) => Date.UTC(...a) / 1000
 test('durations read "5h 12m" / "5 год 12 хв", minutes floored and zero-padded after hours', () => {
   assert.equal(fmtDuration(5 * 3600 + 12 * 60, 'en'), '5h 12m'); assert.equal(fmtDuration(5 * 3600 + 12 * 60, 'uk'), '5 год 12 хв')
   assert.equal(fmtDuration(2 * 3600 + 5 * 60 + 59, 'en'), '2h 05m'); assert.equal(fmtDuration(12 * 60, 'uk'), '12 хв')
-  assert.equal(fmtDuration(50 * 3600, 'en'), '50h 00m'); assert.equal(fmtDuration(59, 'en'), '0m'); assert.equal(fmtDuration(-30, 'uk'), '0 хв')
+  assert.equal(fmtDuration(50 * 3600, 'en'), '50h 00m'); assert.equal(fmtDuration(-30, 'uk'), '0 хв')
+  assert.equal(fmtDuration(59, 'en'), '<1m'); assert.equal(fmtDuration(1, 'uk'), '<1 хв'); assert.equal(fmtDuration(0, 'en'), '0m')
 })
 test('times are 24-hour Kyiv time whatever the host zone', () => {
   assert.equal(fmtTime(U(2026, 10, 1, 17, 5)), '19:05'); assert.equal(fmtTime(U(2026, 10, 1, 22, 5)), '00:05'); assert.equal(fmtTime(U(2026, 6, 1, 9)), '12:00')

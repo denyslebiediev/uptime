@@ -8,6 +8,7 @@ const z = n => String(n).padStart(2, '0')
 export function fmtDuration(sec, lang) {
   const m = Math.floor(Math.max(0, sec) / 60), h = Math.floor(m / 60)
   const [hu, mu] = lang === 'uk' ? ['год', 'хв'] : ['h', 'm']
+  if (sec > 0 && sec < 60) return lang === 'uk' ? `<1 ${mu}` : `<1${mu}` // a blink is not "0"
   return h > 0 ? (lang === 'uk' ? `${h} ${hu} ${z(m % 60)} ${mu}` : `${h}${hu} ${z(m % 60)}${mu}`) : (lang === 'uk' ? `${m} ${mu}` : `${m}${mu}`)
 }
 

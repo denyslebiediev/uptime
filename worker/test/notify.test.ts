@@ -48,6 +48,13 @@ it('announces the end of a power cut once, with its length', async () => {
   await notify(env, T + 7930)
   expect(texts()).toEqual([CUT, '🟢 Райдужна 71: світло є з 16:10. Не було 2 год 10 хв (14:00–16:10).'])
 })
+it('never calls a real cut 0 minutes long', async () => {
+  await put()
+  await notify(env, T + 76)
+  await back({ boot_at: T + 33, first_seen: T + 95, last_seen: T + 95 })
+  await notify(env, T + 96)
+  expect(texts()[1]).toBe('🟢 Райдужна 71: світло є з 14:00. Не було менше хвилини (14:00–14:00).')
+})
 it('says the power stayed on when only the internet was down', async () => {
   await put()
   await notify(env, T + 76)
