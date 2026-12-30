@@ -46,7 +46,7 @@ Hardware: a high-endurance SD card; Ethernet preferred.
 
 ## Thermometer (optional)
 
-Plug a PCsensor TEMPer2 USB thermometer with its probe into the Pi. There is nothing to set up: the heartbeat finds it and sends the probe's temperature, and the site shows it within a minute. Keep the probe away from the Pi. To see what it sends:
+Plug a PCsensor TEMPer2 USB thermometer with its probe into the Pi. There is nothing to set up: the heartbeat finds it and sends the probe's temperature, and the site shows it within a minute. The stick is also a USB keyboard; the installer's "Thermometer keyboard off" turns that half off from the next time it is plugged in. Keep the probe away from the Pi. To see what it sends:
 
 ```sh
 curl -s https://uptime-api.denyslebiediev.com/status | grep -o '"temp":{[^}]*}'

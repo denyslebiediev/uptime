@@ -177,7 +177,7 @@ This requires a writable root filesystem, so the read-only overlay is **not** us
 ### 6.5 Install and guides (`pi/README.md`)
 - `install.sh` (idempotent, run with sudo on the Pi): asks for device id and token (hidden input), installs script and units, writes config, enables services, runs one test heartbeat and prints the result. Re-running it upgrades.
 - It first prints the OS release, curl version, root mount options and network manager in use. Supported: Raspberry Pi OS bookworm and trixie; on anything older it warns and installs only the heartbeat (which needs nothing but bash, curl and systemd).
-- **Host-wide changes are opt-in yes/no prompts**, each skipped if already handled: hardware watchdog (skip if a `watchdog` daemon is active), journald `Storage=volatile` (skip if `log2ram` is active), NetworkManager autoconnect retries (only on Wi-Fi with NetworkManager). Defaults: yes on a fresh Pi; the owner decides on the cloudflared Pi at install time. If the root filesystem is already read-only/overlay, it says so and stops with instructions.
+- **Host-wide changes are opt-in yes/no prompts**, each skipped if already handled: hardware watchdog (skip if a `watchdog` daemon is active), journald `Storage=volatile` (skip if `log2ram` is active), NetworkManager autoconnect retries (only on Wi-Fi with NetworkManager), udev rule that turns off the keyboard half of the thermometer (§6.6). Defaults: yes on a fresh Pi; the owner decides on the cloudflared Pi at install time. If the root filesystem is already read-only/overlay, it says so and stops with instructions.
 - **Guide A — blank Pi, from an empty SD card:** Raspberry Pi Imager → Raspberry Pi OS Lite 64-bit (current: trixie) → hostname, user, SSH key, locale/timezone Europe/Kyiv, Wi-Fi only if no Ethernet → first boot → `apt update && apt full-upgrade` → **remote SSH through a Cloudflare Tunnel** (owner's decision, same as the existing Pi: install `cloudflared` from Cloudflare's apt repo, create a tunnel in the Zero Trust dashboard, run it as a service with its token, add a public hostname `ssh://localhost:22` protected by a Cloudflare Access policy for the owner's e-mail, connect from the laptop with `cloudflared access ssh` as `ProxyCommand`; real hostnames, tokens and e-mail appear only as placeholders in the public repo) → copy repo `pi/` → `install.sh` → verify on the website → (optional) unplug power for a minute and watch it appear.
 - **Guide B — the Pi already running cloudflared:** confirm the OS (`cat /etc/os-release`, systemd present), install alongside; nothing touches cloudflared or its config.
 - Token: generated on the laptop (`openssl rand -hex 32`), stored via `wrangler secret put`, pasted once into `install.sh`.
@@ -321,7 +321,7 @@ One Scriptable script (`uptime.js`), families **small**, **medium**, **accessory
 - Language default from the browser; brand "Світло" / "Power".
 - Rate limit 120 req/min/IP on GETs.
 - Lock-screen short names "Центральна"/"Centralna", "Райдужна"/"Rayduzhna"; widget durations via iOS relative style.
-- `install.sh` asks before every host-wide change (watchdog, volatile logs, Wi-Fi retries).
+- `install.sh` asks before every host-wide change (watchdog, volatile logs, thermometer keyboard, Wi-Fi retries).
 
 ## 14. Left to the builder
 File and module breakdown inside each folder; exact CSS; Ukrainian copywriting; tooltip mechanics; the `/events` SQL; how the site lazy-loads older ranges; README wording; CI details.

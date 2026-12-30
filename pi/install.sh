@@ -9,6 +9,7 @@ OS_RELEASE=${UPTIME_HB_OS_RELEASE:-/etc/os-release}
 URL=https://uptime-api.denyslebiediev.com/hb
 WATCHDOG_CONF=/etc/systemd/system.conf.d/uptime-hb-watchdog.conf
 JOURNAL_CONF=/etc/systemd/journald.conf.d/uptime-hb-volatile.conf
+TEMPER_RULE=/etc/udev/rules.d/99-temper-no-keyboard.rules
 
 osval() { sed -n "s/^$1=//p" "$OS_RELEASE" 2>/dev/null | head -n1 | tr -d '"'; }
 pretty=$(osval PRETTY_NAME); codename=$(osval VERSION_CODENAME)
@@ -84,6 +85,11 @@ if [ "$supported" = 1 ]; then
   if [ -e "$JOURNAL_CONF" ]; then echo "$name: already configured"
   elif systemctl is-active --quiet log2ram; then echo "$name: skipped (log2ram is active)"
   elif ask "$name"; then dropin "$JOURNAL_CONF" $'[Journal]\nStorage=volatile' systemctl restart systemd-journald; fi
+
+  name='Thermometer keyboard off'
+  if [ -e "$TEMPER_RULE" ]; then echo "$name: already configured"
+  elif ask "$name"; then dropin "$TEMPER_RULE" '# The TEMPer2 thermometer is also a USB keyboard; turn that half off. uptime-hb reads the other one.
+ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="3553", ATTRS{idProduct}=="a001", ATTR{bInterfaceNumber}=="00", ATTR{authorized}="0"' udevadm control --reload; fi
 
   name='Wi-Fi reconnect forever'
   if [ "$net" = NetworkManager ]; then
