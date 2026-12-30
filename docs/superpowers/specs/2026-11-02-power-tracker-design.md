@@ -157,7 +157,7 @@ All durations are clamped to ≥ 0. Interval kinds exposed by the API: `power_of
 
 ### 6.1 Heartbeat service
 - Bash script `/usr/local/bin/uptime-hb` (~40 lines), run by `uptime-hb.service` (`Restart=always`, `RestartSec=5`, `Wants=`/`After=network-online.target`).
-- Loop: read `boot_id` and a fresh `/proc/uptime`; `curl -fsS --connect-timeout 5 --max-time 10 -H @/etc/uptime-hb/auth -H 'Content-Type: application/json' --data … https://uptime-api.denyslebiediev.com/hb`; sleep 30. (Not `--json`, which needs curl ≥ 7.82 and the existing Pi may be older.) No `curl --retry` (a retried body carries a stale uptime). Requests never overlap.
+- Loop: read `boot_id` and a fresh `/proc/uptime`; `curl -fsS --connect-timeout 5 --max-time 10 -H @/etc/uptime-hb/auth -H 'Content-Type: application/json' --data … https://uptime-api.denyslebiediev.com/hb`; sleep 30, or 5 after a failure in the first 2 minutes of uptime, so a blink of the power fits in the 75 s gap. (Not `--json`, which needs curl ≥ 7.82 and the existing Pi may be older.) No `curl --retry` (a retried body carries a stale uptime). Requests never overlap.
 - Log only on state changes (ok → failing → ok), not every 30 s.
 - Config `/etc/uptime-hb/env` (device URL) and `/etc/uptime-hb/auth` (`Authorization: Bearer …`), root-owned, mode 0600.
 

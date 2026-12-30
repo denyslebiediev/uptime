@@ -60,11 +60,19 @@ for s in "garbage 500.25 none" "$P 400000000.00 none" "$P 500.25 maybe"; do
 done
 setup; echo "$P 500.25 none" > "$T/state/state"; FAKE_CURL_EXIT="0 7 60 7 0"
 "$HB" loop > "$T/log" 2>&1 & pid=$!
-for _ in $(seq 50); do [ "$(calls)" -ge 6 ] 2>/dev/null && break; sleep 0.1; done
+for _ in $(seq 50); do [ "$(calls)" -ge 6 ] 2>/dev/null && break; /bin/sleep 0.1; done
 kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
 eq "loop: logs only ok<->failing changes" "$(cat "$T/log")" "$(printf '%s\n' 'heartbeat ok' 'heartbeat failing: curl: (7) fake error' 'heartbeat ok')"
 eq "loop: prev report survives own state writes" "$(body 5)" "{\"boot\":\"$B\",\"up\":12345.67,\"pb\":\"$P\",\"pu\":500.25,\"pc\":\"none\"}"
 eq "loop: failures saved current boot" "$(state)" "$B 12345.67 none"
+for c in '20.10|5 30|just booted and offline: retries in 5 s' '12345.67|30 30|offline later: keeps the interval'; do
+  IFS='|' read -r up want name <<<"$c"
+  setup; echo "$up 99999.99" > "$T/proc/uptime"; export UPTIME_HB_INTERVAL=30 FAKE_CURL_EXIT="6 0"
+  "$HB" loop >/dev/null 2>&1 & pid=$!
+  for _ in $(seq 50); do [ "$(calls)" -ge 3 ] 2>/dev/null && break; /bin/sleep 0.1; done
+  kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+  eq "loop: $name" "$(head -n2 "$T/fake/sleeps" | xargs)" "$want"
+done
 for pair in reboot:reboot kexec:reboot poweroff:poweroff halt:poweroff; do
   t=${pair%:*} ev=${pair#*:}
   setup; echo "$P 500.25 none" > "$T/state/state"; FAKE_JOBS="42 $t.target start waiting"; "$HB" stop >/dev/null

@@ -1,0 +1,4 @@
+#!/bin/bash
+# Fake sleep: records how long it was asked to wait, then waits only a moment.
+echo "$1" >> "$FAKE_DIR/sleeps"
+exec /bin/sleep 0.05

@@ -73,7 +73,8 @@ case $mode in
       beat
       [ "$rc" = 0 ] && cur=ok || cur=failing
       if [ "$cur" != "$last" ]; then echo "$msg"; last=$cur; fi
-      sleep "$INTERVAL"
+      # just booted and not online yet: try again soon, so a blink of the power fits in the Worker's 75 s gap
+      if [ "$rc" != 0 ] && [ "${up%%.*}" -lt 120 ]; then sleep 5; else sleep "$INTERVAL"; fi
     done ;;
   stop)
     case $(systemctl list-jobs --no-legend 2>/dev/null) in
